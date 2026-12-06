@@ -9,8 +9,8 @@ import { StartSessionModal } from '../components/StartSessionModal'
 import { SyncActivity } from '../components/SyncActivity'
 import { useDistributorActions } from '../hooks/useDistributorActions'
 import { distributorStats } from '../lib/stats'
-import { buildFlowPayload } from '../lib/colisScanner'
-import { putCloudLinkSlot } from '../lib/cloudLink'
+import { buildFlowPayload, canAutoPublishFlowPayload } from '../lib/colisScanner'
+import { getCloudLinkSlot, putCloudLinkSlot } from '../lib/cloudLink'
 import { cx } from '../lib/utils'
 import type { Distributor } from '../types'
 import { useToast } from '../components/Toast'
@@ -42,6 +42,10 @@ export function DistributorsPage() {
     setPublishingCloud(true)
     try {
       const snapshot = buildFlowPayload(distributors, codes)
+      const remote = await getCloudLinkSlot('flow')
+      if (!canAutoPublishFlowPayload(snapshot, remote?.data) && !window.confirm(t('dist.cloudReplaceConfirm'))) {
+        return
+      }
       await putCloudLinkSlot('flow', snapshot)
       const codeCount = snapshot.distributors.reduce((sum, item) => sum + item.codes.length, 0)
       toast.push({

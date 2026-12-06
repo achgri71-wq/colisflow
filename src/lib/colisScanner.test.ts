@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { buildFlowPayload, normalizeScanDistributors } from './colisScanner'
+import {
+  buildFlowPayload,
+  canAutoPublishFlowPayload,
+  normalizeScanDistributors,
+} from './colisScanner'
 
 describe('normalizeScanDistributors', () => {
   it('reads the Realtime Database map form', () => {
@@ -101,5 +105,32 @@ describe('buildFlowPayload', () => {
     )
     expect(payload.distributors[0].dates).toEqual(['2026-11-10T08:00:00.000Z'])
     expect(payload.distributors[0].since).toEqual([''])
+  })
+})
+
+describe('canAutoPublishFlowPayload', () => {
+  it('allows an empty first publish and snapshots that retain all remote codes', () => {
+    expect(canAutoPublishFlowPayload({ distributors: [] }, null)).toBe(true)
+    expect(
+      canAutoPublishFlowPayload(
+        { distributors: [{ codes: ['A1', 'B2', 'C3'] }] },
+        { distributors: [{ codes: ['a1', 'B2'] }] },
+      ),
+    ).toBe(true)
+  })
+
+  it('blocks automatic publishing when it would erase a remote code', () => {
+    expect(
+      canAutoPublishFlowPayload(
+        { distributors: [{ codes: [] }] },
+        { distributors: [{ codes: ['A1'] }] },
+      ),
+    ).toBe(false)
+    expect(
+      canAutoPublishFlowPayload(
+        { distributors: [{ codes: ['A1'] }] },
+        { distributors: [{ codes: ['A1', 'B2'] }] },
+      ),
+    ).toBe(false)
   })
 })

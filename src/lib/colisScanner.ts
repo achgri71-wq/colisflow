@@ -328,6 +328,36 @@ export function buildFlowPayload(
   }
 }
 
+/**
+ * Avoids replacing a populated cloud snapshot with a stale/empty local copy.
+ * This guard is for automatic publishing only; an explicit manual publish can
+ * still replace the cloud snapshot after the operator confirms the source.
+ */
+export function canAutoPublishFlowPayload(local: unknown, remote: unknown): boolean {
+  const codesOf = (value: unknown): Set<string> => {
+    if (!value || typeof value !== 'object') return new Set()
+    const distributors = (value as { distributors?: unknown }).distributors
+    if (!Array.isArray(distributors)) return new Set()
+    const codes = new Set<string>()
+    for (const distributor of distributors) {
+      if (!distributor || typeof distributor !== 'object') continue
+      const entries = (distributor as { codes?: unknown }).codes
+      if (!Array.isArray(entries)) continue
+      for (const entry of entries) {
+        const code = String(entry ?? '').trim().toUpperCase()
+        if (code) codes.add(code)
+      }
+    }
+    return codes
+  }
+
+  const localCodes = codesOf(local)
+  for (const remoteCode of codesOf(remote)) {
+    if (!localCodes.has(remoteCode)) return false
+  }
+  return true
+}
+
 /** Local cache of the published return statuses (refreshed by the sync hook). */
 export function loadReturnStatuses(): Record<string, ReturnPayload> {
   try {

@@ -5,6 +5,7 @@ import { useStore } from '../store/useStore'
 import { useToast } from '../components/Toast'
 import { getCloudLinkSlot, putCloudLinkSlot } from '../lib/cloudLink'
 import {
+  canAutoPublishFlowPayload,
   buildFlowPayload,
   fetchScanDistributors,
   getScannerAuth,
@@ -86,6 +87,7 @@ export function useScannerAutoSync(enabled: boolean): void {
   logRef.current = logSync
   const localeRef = useRef({ t, lang })
   localeRef.current = { t, lang }
+  const warnedAboutCloudRegression = useRef(false)
 
   useEffect(() => {
     if (!enabled) return
@@ -104,10 +106,24 @@ export function useScannerAutoSync(enabled: boolean): void {
       )
       notify()
 
-      // Keep the same-device link for instant updates, and publish the exact
-      // same snapshot to TextDB so RSP can import it from another device.
+      // Keep the same-device link for instant updates. Before publishing to the
+      // shared cloud, make sure this device is not about to erase codes from a
+      // fuller snapshot published by another device.
       try {
-        await putCloudLinkSlot('flow', flowPayload)
+        const remote = await getCloudLinkSlot('flow')
+        if (!canAutoPublishFlowPayload(flowPayload, remote?.data)) {
+          if (!warnedAboutCloudRegression.current) {
+            toast.push({
+              message: localeRef.current.t('dist.cloudPreserved'),
+              tone: 'warning',
+              duration: 10_000,
+            })
+            warnedAboutCloudRegression.current = true
+          }
+        } else {
+          await putCloudLinkSlot('flow', flowPayload)
+          warnedAboutCloudRegression.current = false
+        }
       } catch (error) {
         console.warn('ColisFlow cloud publish failed:', error)
       }
