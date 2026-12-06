@@ -42,8 +42,14 @@ export function DistributorsPage() {
     setPublishingCloud(true)
     try {
       const snapshot = buildFlowPayload(distributors, codes)
-      const remote = await getCloudLinkSlot('flow')
-      if (!canAutoPublishFlowPayload(snapshot, remote?.data) && !window.confirm(t('dist.cloudReplaceConfirm'))) {
+      let remote = null
+      try {
+        remote = await getCloudLinkSlot('flow')
+      } catch (error) {
+        console.warn('Could not inspect current cloud snapshot before manual publish:', error)
+        if (!window.confirm(t('dist.cloudReadFailedConfirm'))) return
+      }
+      if (remote && !canAutoPublishFlowPayload(snapshot, remote.data) && !window.confirm(t('dist.cloudReplaceConfirm'))) {
         return
       }
       await putCloudLinkSlot('flow', snapshot)
@@ -54,7 +60,8 @@ export function DistributorsPage() {
       })
     } catch (error) {
       console.warn('Manual ColisFlow → RSP cloud publish failed:', error)
-      toast.push({ message: t('dist.cloudPublishFailed'), tone: 'error' })
+      const reason = error instanceof Error ? error.message : String(error)
+      toast.push({ message: t('dist.cloudPublishFailedDetail', { reason: reason.slice(0, 120) }), tone: 'error' })
     } finally {
       setPublishingCloud(false)
     }
